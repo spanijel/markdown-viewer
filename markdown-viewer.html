@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Markdown Viewer</title>
+  <style>
+    :root {
+      --bg: #f5f1e8;
+      --panel: #fffdf8;
+      --ink: #22201b;
+      --muted: #6d665b;
+      --line: #ddd3c3;
+      --accent: #0e6b55;
+      --accent-soft: #dff2ec;
+      --code: #f2ebe0;
+      --shadow: 0 10px 30px rgba(48, 38, 24, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Noto Sans Hebrew", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top right, rgba(14, 107, 85, 0.08), transparent 35%),
+        linear-gradient(180deg, #f8f4ec 0%, var(--bg) 100%);
+      min-height: 100vh;
+    }
+
+    .shell {
+      width: min(1200px, calc(100vw - 32px));
+      margin: 24px auto;
+      display: grid;
+      grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+      gap: 20px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .controls {
+      padding: 20px;
+      position: sticky;
+      top: 24px;
+      align-self: start;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.6rem;
+    }
+
+    .subtle {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .button,
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      background: var(--accent);
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #ece4d6;
+      color: var(--ink);
+    }
+
+    .stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .dropzone {
+      border: 2px dashed #bfb39d;
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+      background: #fcfaf5;
+      color: var(--muted);
+      transition: 140ms ease;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--ink);
+    }
+
+    .meta {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+
+    .viewer {
+      padding: 28px 34px;
+      line-height: 1.75;
+      overflow-wrap: anywhere;
+    }
+
+    .viewer h1,
+    .viewer h2,
+    .viewer h3,
+    .viewer h4,
+    .viewer h5,
+    .viewer h6 {
+      line-height: 1.25;
+      margin: 1.4em 0 0.55em;
+    }
+
+    .viewer h1:first-child,
+    .viewer h2:first-child,
+    .viewer h3:first-child {
+      margin-top: 0;
+    }
+
+    .viewer p,
+    .viewer ul,
+    .viewer ol,
+    .viewer pre,
+    .viewer blockquote {
+      margin: 0 0 1em;
+    }
+
+    .viewer ul,
+    .viewer ol {
+      padding-inline-start: 1.4em;
+    }
+
+    .viewer li + li {
+      margin-top: 0.35em;
+    }
+
+    .viewer code {
+      font-family: Consolas, "Courier New", monospace;
+      background: var(--code);
+      border-radius: 6px;
+      padding: 0.1em 0.35em;
+      font-size: 0.95em;
+    }
+
+    .viewer pre {
+      background: #241f18;
+      color: #f5efe2;
+      padding: 16px;
+      border-radius: 14px;
+      overflow: auto;
+    }
+
+    .viewer pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+    }
+
+    .viewer a {
+      color: var(--accent);
+    }
+
+    .viewer blockquote {
+      border-inline-start: 4px solid #d3c3ab;
+      padding-inline-start: 14px;
+      color: #514a41;
+    }
+
+    .checklist-item {
+      list-style: none;
+      margin-inline-start: -1.4em;
+      padding-inline-start: 0;
+    }
+
+    .checklist-box {
+      display: inline-block;
+      width: 1.1em;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .empty {
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      min-height: 55vh;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      .shell {
+        grid-template-columns: 1fr;
+      }
+
+      .controls {
+        position: static;
+      }
+
+      .viewer {
+        padding: 22px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="panel controls">
+      <h1>Markdown Viewer</h1>
+      <p class="subtle">צפייה מקומית בקבצי Markdown על Windows ללא התקנה. אפשר לבחור קובץ, לגרור קובץ לחלון, או לטעון את הצ'קליסט הקיים.</p>
+
+      <div class="stack">
+        <button id="openFileButton" type="button">פתח קובץ Markdown</button>
+        <button id="loadSampleButton" class="secondary" type="button">טען את הצ'קליסט</button>
+      </div>
+
+      <input id="fileInput" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+
+      <div id="dropzone" class="dropzone">
+        גרור לכאן קובץ `.md`
+      </div>
+
+      <div class="meta">
+        <div><strong>קובץ:</strong> <span id="fileName">לא נטען</span></div>
+        <div><strong>סטטוס:</strong> <span id="statusText">ממתין לקובץ</span></div>
+      </div>
+    </section>
+
+    <main class="panel viewer" id="viewer">
+      <div class="empty">
+        <div>
+          <h2>אין תוכן להצגה</h2>
+          <p>בחר קובץ Markdown כדי להציג אותו כאן.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const openFileButton = document.getElementById("openFileButton");
+    const loadSampleButton = document.getElementById("loadSampleButton");
+    const dropzone = document.getElementById("dropzone");
+    const viewer = document.getElementById("viewer");
+    const fileName = document.getElementById("fileName");
+    const statusText = document.getElementById("statusText");
+
+    openFileButton.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async (event) => {
+      const file = event.target.files[0];
+      if (file) {
+        await renderFile(file);
+      }
+      fileInput.value = "";
+    });
+
+    loadSampleButton.addEventListener("click", async () => {
+      try {
+        const response = await fetch("./Mas-Hachnasa_Checklist_YYYY.md");
+        if (!response.ok) {
+          throw new Error("Could not load sample file.");
+        }
+        const text = await response.text();
+        renderMarkdown(text, "Mas-Hachnasa_Checklist_YYYY.md");
+      } catch (error) {
+        statusText.textContent = "לא ניתן לטעון אוטומטית את קובץ הדוגמה";
+      }
+    });
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.remove("dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", async (event) => {
+      const file = event.dataTransfer.files[0];
+      if (file) {
+        await renderFile(file);
+      }
+    });
+
+    async function renderFile(file) {
+      const text = await file.text();
+      renderMarkdown(text, file.name);
+    }
+
+    function renderMarkdown(markdown, name) {
+      viewer.innerHTML = markdownToHtml(markdown);
+      fileName.textContent = name;
+      statusText.textContent = "הקובץ נטען בהצלחה";
+      document.title = name + " - Markdown Viewer";
+    }
+
+    function escapeHtml(text) {
+      return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function parseInline(text) {
+      let safe = escapeHtml(text);
+      safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
+      safe = safe.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+      safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      safe = safe.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+      return safe;
+    }
+
+    function markdownToHtml(markdown) {
+      const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+      const html = [];
+      let inCodeBlock = false;
+      let inUl = false;
+      let inOl = false;
+      let inBlockquote = false;
+      let paragraph = [];
+
+      function closeParagraph() {
+        if (paragraph.length) {
+          html.push("<p>" + parseInline(paragraph.join(" ")) + "</p>");
+          paragraph = [];
+        }
+      }
+
+      function closeLists() {
+        if (inUl) {
+          html.push("</ul>");
+          inUl = false;
+        }
+        if (inOl) {
+          html.push("</ol>");
+          inOl = false;
+        }
+      }
+
+      function closeBlockquote() {
+        if (inBlockquote) {
+          closeParagraph();
+          closeLists();
+          html.push("</blockquote>");
+          inBlockquote = false;
+        }
+      }
+
+      for (const line of lines) {
+        if (line.trim().startsWith("```")) {
+          closeParagraph();
+          closeLists();
+          closeBlockquote();
+          if (!inCodeBlock) {
+            html.push("<pre><code>");
+            inCodeBlock = true;
+          } else {
+            html.push("</code></pre>");
+            inCodeBlock = false;
+          }
+          continue;
+        }
+
+        if (inCodeBlock) {
+          html.push(escapeHtml(line) + "\n");
+          continue;
+        }
+
+        if (!line.trim()) {
+          closeParagraph();
+          closeLists();
+          closeBlockquote();
+          continue;
+        }
+
+        const heading = line.match(/^(#{1,6})\s+(.*)$/);
+        if (heading) {
+          closeParagraph();
+          closeLists();
+          closeBlockquote();
+          const level = heading[1].length;
+          html.push(`<h${level}>${parseInline(heading[2])}</h${level}>`);
+          continue;
+        }
+
+        const blockquote = line.match(/^>\s?(.*)$/);
+        if (blockquote) {
+          closeParagraph();
+          closeLists();
+          if (!inBlockquote) {
+            html.push("<blockquote>");
+            inBlockquote = true;
+          }
+          paragraph.push(blockquote[1]);
+          continue;
+        }
+
+        const checklist = line.match(/^\s*-\s+\[([ xX])\]\s+(.*)$/);
+        if (checklist) {
+          closeParagraph();
+          closeBlockquote();
+          if (!inUl) {
+            closeLists();
+            html.push("<ul>");
+            inUl = true;
+          }
+          const checked = checklist[1].toLowerCase() === "x";
+          const box = checked ? "☑" : "☐";
+          html.push(`<li class="checklist-item"><span class="checklist-box">${box}</span>${parseInline(checklist[2])}</li>`);
+          continue;
+        }
+
+        const ul = line.match(/^\s*-\s+(.*)$/);
+        if (ul) {
+          closeParagraph();
+          closeBlockquote();
+          if (!inUl) {
+            closeLists();
+            html.push("<ul>");
+            inUl = true;
+          }
+          html.push("<li>" + parseInline(ul[1]) + "</li>");
+          continue;
+        }
+
+        const ol = line.match(/^\s*\d+\.\s+(.*)$/);
+        if (ol) {
+          closeParagraph();
+          closeBlockquote();
+          if (!inOl) {
+            closeLists();
+            html.push("<ol>");
+            inOl = true;
+          }
+          html.push("<li>" + parseInline(ol[1]) + "</li>");
+          continue;
+        }
+
+        paragraph.push(line.trim());
+      }
+
+      closeParagraph();
+      closeLists();
+      closeBlockquote();
+
+      if (inCodeBlock) {
+        html.push("</code></pre>");
+      }
+
+      return html.join("");
+    }
+  </script>
+</body>
+</html>

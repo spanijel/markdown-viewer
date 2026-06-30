@@ -1,0 +1,9 @@
+{
+  "name": "markdown-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Windows Markdown viewer with a lightweight Node.js server.",
+  "scripts": {
+    "start": "node markdown-viewer-server.js"
+  }
+}
